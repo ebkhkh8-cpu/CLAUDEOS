@@ -125,3 +125,6 @@ body.desktop .widget b{font-size:24px}
 .keys+*,.big{font-size:30px}
 [data-out]{min-height:44px!important;padding:2px!important}
 }
+.stage .cells{flex:none;max-width:min(100%,320px,calc(100cqh - 56px))!important}
+body.desktop:has(.win.max:not(.min)) #dock{display:none}
+@media(orientation:landscape) and (max-height:500px){.stage>.muted:empty{display:none}.stage>.muted{min-height:0}}

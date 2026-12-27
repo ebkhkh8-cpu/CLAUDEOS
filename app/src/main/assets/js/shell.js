@@ -57,7 +57,7 @@ OS.open = function (id, arg) {
   if (!app || !OS.state.installed.includes(id)) return OS.toast('Приложение не установлено', 'Загляни в Магазин');
   $('#layer').replaceChildren();
   let w = OS.wins.find(x => x.id === id);
-  if (w) { if (arg !== undefined && app.reopen) { w.destroy(); return OS.open(id, arg); } OS.focus(w); return w; }
+  if (w) { if (arg !== undefined && app.reopen) { w.destroy(); return OS.open(id, arg); } OS.focus(w); if (w.refresh) w.refresh(); return w; }
   const cleanups = [];
   const title = h('span', { class: 'title' }, app.name), body = h('div', { class: 'body' });
   const el = h('section', { class: 'win', 'data-app': id });
@@ -84,6 +84,7 @@ OS.open = function (id, arg) {
   el.addEventListener('pointerdown', () => { if (el.style.zIndex != z) OS.focus(w); });
   drag(head, el, (dx, dy, s) => { el.style.left = Math.min(innerWidth - 80, Math.max(80 - s.w, s.x + dx)) + 'px'; el.style.top = Math.min(innerHeight - 60, Math.max(30, s.y + dy)) + 'px'; });
   drag(grip, el, (dx, dy, s) => { el.style.width = Math.max(260, s.w + dx) + 'px'; el.style.height = Math.max(180, s.h + dy) + 'px'; });
+  if (app.game && isDesktop() && innerHeight <= 500) el.classList.add('max');
   $('#windows').append(el);
   OS.wins.push(w); OS.focus(w);
   app.mount(body, w, arg);
@@ -109,7 +110,7 @@ OS.back = function () {
 };
 OS.recents = function () {
   const close = OS.sheet('Запущенные приложения', OS.wins.length ? h('div', { class: 'recent' }, OS.wins.map(w => h('div', null,
-    OS.tile(w.id), OS.apps[w.id].name, btn('Открыть', () => { close(); OS.focus(w); }), btn('Закрыть', () => { close(); w.destroy(); OS.recents(); }, 'btn alt')))) : h('p', { class: 'muted' }, 'Ничего не запущено'),
+    OS.tile(w.id), OS.apps[w.id].name, btn('Открыть', () => { close(); OS.open(w.id); }), btn('Закрыть', () => { close(); w.destroy(); OS.recents(); }, 'btn alt')))) : h('p', { class: 'muted' }, 'Ничего не запущено'),
     OS.wins.length ? btn('Закрыть всё', () => { close(); OS.wins.slice().forEach(w => w.destroy()); }) : null);
 };
 
@@ -263,7 +264,7 @@ OS.lock = function () {
   };
   const now = new Date();
   lock.replaceChildren(
-    h('div', null, h('div', { class: 'time' }, now.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })), h('div', { style: 'text-align:center' }, now.toLocaleDateString('ru', { weekday: 'long', day: 'numeric', month: 'long' }))),
+    h('div', null, h('div', { class: 'time', 'data-time': '1' }, now.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })), h('div', { style: 'text-align:center' }, now.toLocaleDateString('ru', { weekday: 'long', day: 'numeric', month: 'long' }))),
     OS.state.pin ? h('div', null, dots, h('div', { class: 'pin' }, [1,2,3,4,5,6,7,8,9,'⌫',0].map(k => h('button', { onclick: () => { if (k === '⌫') { typed = typed.slice(0, -1); dots.textContent = '●'.repeat(typed.length); } else press(String(k)); } }, k))))
       : h('button', { class: 'btn', 'data-unlock': '1', onclick: unlock }, 'Разблокировать ↑'));
   let y = null;
@@ -281,7 +282,7 @@ OS.boot = function () {
   let wasDesk = isDesktop();
   addEventListener('resize', () => { if (isDesktop() !== wasDesk) { wasDesk = isDesktop(); $('#layer').replaceChildren(); OS.render(); } });
   let minute = new Date().getMinutes();
-  setInterval(() => { const m = new Date().getMinutes(); if (m !== minute) { minute = m; OS.render(); if (!$('#lock').classList.contains('off') && !OS.state.pin) OS.lock(); } }, 1000);
+  setInterval(() => { const m = new Date().getMinutes(); if (m !== minute) { minute = m; OS.render(); const t = $('[data-time]'); if (t) t.textContent = new Date().toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' }); } }, 1000);
   if (navigator.getBattery) navigator.getBattery().then(b => {
     const upd = () => { OS.battery = Math.round(b.level * 100); OS.charging = b.charging; OS.render(); };
     b.onlevelchange = b.onchargingchange = upd; upd();

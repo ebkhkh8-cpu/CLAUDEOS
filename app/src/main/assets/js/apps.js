@@ -53,7 +53,6 @@ sys({ id: 'files', name: 'Файлы', icon: '📁', color: 'linear-gradient(#5f
     [dir === '/Корзина' ? 'Удалить навсегда' : 'В корзину', () => { if (!OS.fs.remove(f.path)) OS.toast('Нельзя удалить', 'Системная папка'); draw(); }],
     dir === '/Корзина' && ['Восстановить в Загрузки', () => { OS.fs.move(f.path, '/Загрузки'); draw(); }]
   ]);
-  const fixed = ['/Корзина', '/Рабочий стол', '/Картинки', '/Документы', '/Загрузки', '/Музыка'];
   const open = f => { if (f.dir) { dir = f.path; draw(); } else OS.openFile(f.path); };
   const draw = () => {
     if (!OS.fs.get(dir)) dir = '/';
@@ -68,9 +67,9 @@ sys({ id: 'files', name: 'Файлы', icon: '📁', color: 'linear-gradient(#5f
       h('small', { class: 'muted' }, dir),
       list.length ? h('div', { class: 'card' }, list.map(f => h('div', { class: 'row', 'data-file': f.name },
         h('button', { class: 'grow row', style: 'border:0;padding:0', onclick: () => open(f) }, h('span', null, f.dir ? '📁' : f.node.c.startsWith('data:image/') ? '🖼️' : '📄'), h('div', { class: 'grow' }, f.name, h('small', null, f.dir ? Object.keys(f.node.k).length + ' объектов' : f.node.c.length + ' байт'))),
-        fixed.includes(f.path) ? null : h('button', { 'aria-label': 'Действия', onclick: () => actions(f) }, '⋯')))) : h('p', { class: 'muted' }, 'Папка пуста')));
+        OS.fs.isSystem(f.path) ? null : h('button', { 'aria-label': 'Действия', onclick: () => actions(f) }, '⋯')))) : h('p', { class: 'muted' }, 'Папка пуста')));
   };
-  w.on(window, 'focus', draw);
+  w.refresh = draw;
   draw();
 } });
 
@@ -99,6 +98,7 @@ sys({ id: 'notes', name: 'Заметки', icon: '📝', color: 'linear-gradient
     body.replaceChildren(h('div', { class: 'pad', style: 'height:100%' }, h('div', { class: 'bar' }, btn('‹ Все заметки', list, 'btn alt'), count), area));
   };
   w.back = () => { if (!path) return false; list(); return true; };
+  w.refresh = () => { if (!path) list(); };
   if (arg) edit(arg); else list();
 } });
 
@@ -207,7 +207,7 @@ sys({ id: 'gallery', name: 'Галерея', icon: '🖼️', color: 'linear-gra
       list.length ? h('div', { class: 'thumbs' }, list.map(f => h('button', { onclick: () => show(f.path) }, h('img', { src: f.node.c, alt: f.name })))) : h('p', { class: 'muted' }, 'Нарисуй что-нибудь в «Рисовании» или добавь фото.')));
   };
   w.back = () => { if (!open) return false; draw(); return true; };
-  w.on(window, 'focus', draw);
+  w.refresh = () => { if (!open) draw(); };
   if (arg) show(arg); else draw();
 } });
 sys({ id: 'paint', name: 'Рисование', icon: '🎨', color: 'linear-gradient(135deg,#ffcb52,#ff5a78,#5a8bff)', mount(body) {
@@ -278,7 +278,7 @@ sys({ id: 'terminal', name: 'Терминал', icon: '⌨️', color: 'linear-g
       case 'mv': case 'cp': {
         if (!node || !a[1]) return fail();
         const to = abs(a[1]), toNode = OS.fs.get(to);
-        const ok = toNode && toNode.d ? (cmd === 'mv' ? OS.fs.move : OS.fs.copy)(abs(a[0]), to) : cmd === 'mv' && !toNode && OS.fs.get(OS.fs.parent(to)) && OS.fs.move(abs(a[0]), OS.fs.parent(to), OS.fs.base(to));
+        const ok = toNode && toNode.d ? (cmd === 'mv' ? OS.fs.move : OS.fs.copy)(abs(a[0]), to) : !toNode && OS.fs.isDir(OS.fs.parent(to)) && (cmd === 'mv' ? OS.fs.move : OS.fs.copy)(abs(a[0]), OS.fs.parent(to), OS.fs.base(to));
         if (!ok) fail(); return;
       }
       case 'echo': return print(a.join(' '));
@@ -311,7 +311,7 @@ sys({ id: 'store', name: 'Магазин', icon: '🛍️', color: 'linear-gradi
             btn('Получить', () => { if (busy) return; busy = a.id; draw(); const t = setTimeout(() => { busy = null; OS.set('installed', [...OS.state.installed, a.id]); OS.toast('Установлено', a.name); draw(); }, 700); w.cleanup(() => clearTimeout(t)); }, 'btn alt'));
       }))));
   };
-  draw(); w.on(window, 'focus', draw);
+  draw(); w.refresh = draw;
 } });
 
 /* ---------- приложения из магазина ---------- */

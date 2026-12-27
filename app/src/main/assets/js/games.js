@@ -5,7 +5,7 @@ function game(id, name, icon, color, desc, setup) {
   OS.app({ id, name, icon, color, desc, game: true, mount(body, w) {
     let value = 0;
     const score = h('b', { 'data-score': '1' }), record = h('span', { class: 'muted' }), msg = h('div', { class: 'muted', style: 'text-align:center;min-height:18px' });
-    const area = h('div', { style: 'flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px' });
+    const area = h('div', { style: 'flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;container-type:size' });
     let timers = [], frame = 0;
     const stop = () => { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; cancelAnimationFrame(frame); };
     const api = {

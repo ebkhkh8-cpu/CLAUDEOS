@@ -50,7 +50,10 @@ OS.set = function (k, v) { OS.state[k] = v; OS.save(); OS.applyTheme(); OS.rende
 /* ---------- файловая система ---------- */
 const parts = p => p.split('/').filter(Boolean);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const SYSTEM_DIRS = ['/Корзина', '/Рабочий стол', '/Картинки', '/Документы', '/Загрузки', '/Музыка'];
 const fs = OS.fs = {
+  isSystem: p => SYSTEM_DIRS.includes(p),
+  isDir: p => { const n = fs.get(p); return !!n && !!n.d; },
   get(p) { let n = OS.root; for (const x of parts(p)) { if (!n || !n.d || !own(n.k, x)) return null; n = n.k[x]; } return n; },
   join: (a, b) => '/' + parts(a + '/' + b).join('/'),
   parent: p => '/' + parts(p).slice(0, -1).join('/'),
@@ -75,25 +78,26 @@ const fs = OS.fs = {
     if (!OS.save()) { OS.root = JSON.parse(before); return null; }
     OS.render(); return result;
   },
-  mkdir(dir, name) { if (!fs.valid(name)) return null; return fs.tx(() => { const n = fs.unique(dir, name); fs.get(dir).k[n] = { d: 1, k: {}, t: Date.now() }; return fs.join(dir, n); }); },
-  create(dir, name, content = '') { if (!fs.valid(name)) return null; return fs.tx(() => { const n = fs.unique(dir, name); fs.get(dir).k[n] = { c: content, t: Date.now() }; return fs.join(dir, n); }); },
+  mkdir(dir, name) { if (!fs.valid(name) || !fs.isDir(dir)) return null; return fs.tx(() => { const n = fs.unique(dir, name); fs.get(dir).k[n] = { d: 1, k: {}, t: Date.now() }; return fs.join(dir, n); }); },
+  create(dir, name, content = '') { if (!fs.valid(name) || !fs.isDir(dir)) return null; return fs.tx(() => { const n = fs.unique(dir, name); fs.get(dir).k[n] = { c: content, t: Date.now() }; return fs.join(dir, n); }); },
   write(p, content) { const n = fs.get(p); if (!n || n.d) return null; return fs.tx(() => { const f = fs.get(p); f.c = content; f.t = Date.now(); return p; }); },
   move(p, toDir, newName) {
     const node = fs.get(p), dest = fs.get(toDir);
-    if (!node || !dest || !dest.d || !parts(p).length) return null;
+    if (!node || !dest || !dest.d || !parts(p).length || fs.isSystem(p)) return null;
     if (node.d && (toDir + '/').startsWith(p + '/')) return null; // папку нельзя вложить в себя
     const name = newName || fs.base(p);
     if (!fs.valid(name)) return null;
     if (fs.parent(p) === toDir && name === fs.base(p)) return p;
     return fs.tx(() => { const n = fs.unique(toDir, name); fs.get(toDir).k[n] = fs.get(p); delete fs.get(fs.parent(p)).k[fs.base(p)]; return fs.join(toDir, n); });
   },
-  copy(p, toDir) {
-    const node = fs.get(p); if (!node) return null;
-    const clone = JSON.stringify(node);
-    return fs.tx(() => { const n = fs.unique(toDir, fs.base(p)); fs.get(toDir).k[n] = JSON.parse(clone); return fs.join(toDir, n); });
+  copy(p, toDir, newName) {
+    const node = fs.get(p); if (!node || !fs.isDir(toDir)) return null;
+    const clone = JSON.stringify(node), name = newName || fs.base(p);
+    if (!fs.valid(name)) return null;
+    return fs.tx(() => { const n = fs.unique(toDir, name); fs.get(toDir).k[n] = JSON.parse(clone); return fs.join(toDir, n); });
   },
   remove(p) {
-    if (!fs.get(p) || p === '/Корзина' || p === '/Рабочий стол' || p === '/Картинки') return null;
+    if (!fs.get(p) || !parts(p).length || fs.isSystem(p)) return null;
     if (p.startsWith('/Корзина/')) return fs.tx(() => { delete fs.get(fs.parent(p)).k[fs.base(p)]; return true; });
     return fs.move(p, '/Корзина');
   },
