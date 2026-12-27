@@ -274,6 +274,10 @@ OS.lock = function () {
 };
 OS.boot = function () {
   OS.load();
+  if (!OS.state.pack2) {
+    OS.state.installed = [...new Set([...OS.state.installed, 'passgen', 'dice', 'metronome', 'colors', 'counter', 'breath', 'simon', 'mole'])];
+    OS.state.pack2 = true; OS.save();
+  }
   OS.state.installed = OS.state.installed.filter(id => OS.apps[id]);
   OS.applyTheme(); OS.render(); OS.lock();
   if (window.Android) Android.orientation(OS.state.orient);
